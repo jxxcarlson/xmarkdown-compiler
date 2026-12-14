@@ -5,6 +5,7 @@ module Parser.Inline.Token exposing
     , changeTokenIndicesFrom
     , getMeta
     , run
+    , setIndex
     , toString
     , toString2
     )

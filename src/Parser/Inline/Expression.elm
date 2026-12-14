@@ -205,7 +205,7 @@ reduceState state =
     let
         -- peek : Maybe Token
         reducible1 =
-            isReducible state.stack
+            isReducible state.stack || closesBracketedText state
     in
     -- if state.tokenIndex >= state.numberOfTokens || (reducible1 && not (isLBToken peek)) then
     if state.tokenIndex >= state.numberOfTokens || reducible1 then
@@ -297,24 +297,86 @@ handleLink state =
     { state | committed = expr :: state.committed, stack = [] }
 
 
-handleBracketedText : State -> State
-handleBracketedText state =
+{-| The stack holds bracketed text such as `[note \(x\)]` that is not the
+label of a link: its brackets balance and the next token is not the `(` that
+would start a url.
+-}
+closesBracketedText : State -> Bool
+closesBracketedText state =
     let
-        str =
-            case state.stack of
-                [ RP _, S str_ _, LP _ ] ->
-                    "[" ++ str_ ++ "]"
+        nextIsLParen =
+            case List.Extra.getAt state.tokenIndex state.tokens of
+                Just (LP _) ->
+                    True
 
                 _ ->
-                    state.stack |> List.reverse |> Token.toString
+                    False
+    in
+    not nextIsLParen
+        && M.closesGroup LBracket RBracket (state.stack |> List.reverse |> Symbol.convertTokens)
+
+
+handleBracketedText : State -> State
+handleBracketedText =
+    handleGroup "[" "]" LBracket RBracket
+
+
+handleParens : State -> State
+handleParens =
+    handleGroup "(" ")" LParen RParen
+
+
+{-| Commit a bracketed or parenthesized group from the stack. Plain text
+stays a single Text, as in `(a b)`. Otherwise the opening delimiter, the
+parsed inside, and the closing delimiter (if the group is closed) are
+committed, so math, emphasis, code and links inside the group are kept.
+-}
+handleGroup : String -> String -> Symbol -> Symbol -> State -> State
+handleGroup open close openSymbol closeSymbol state =
+    let
+        tokens =
+            List.reverse state.stack
 
         meta =
             stackSpan state
 
-        expr =
-            Text str meta
+        isText token =
+            case token of
+                S _ _ ->
+                    True
+
+                W _ _ ->
+                    True
+
+                _ ->
+                    False
+
+        closed =
+            M.closesGroup openSymbol closeSymbol (Symbol.convertTokens tokens)
+
+        inner =
+            if closed then
+                tokens |> List.drop 1 |> List.reverse |> List.drop 1 |> List.reverse
+
+            else
+                List.drop 1 tokens
     in
-    { state | committed = expr :: state.committed, stack = [] }
+    if List.all isText inner then
+        { state | committed = Text (Token.toString tokens) meta :: state.committed, stack = [] }
+
+    else
+        let
+            exprs =
+                Text open meta
+                    :: (inner |> List.indexedMap Token.setIndex |> List.reverse |> parseTokens state.lineNumber)
+                    ++ (if closed then
+                            [ Text close meta ]
+
+                        else
+                            []
+                       )
+        in
+        { state | committed = List.reverse exprs ++ state.committed, stack = [] }
 
 
 handleImage : State -> State
@@ -333,26 +395,6 @@ handleImage state =
 
         meta =
             stackSpan state
-    in
-    { state | committed = expr :: state.committed, stack = [] }
-
-
-handleParens : State -> State
-handleParens state =
-    let
-        str =
-            case state.stack of
-                [ RP _, S str_ _, LP _ ] ->
-                    "(" ++ str_ ++ ")"
-
-                _ ->
-                    state.stack |> List.reverse |> Token.toString
-
-        meta =
-            stackSpan state
-
-        expr =
-            Text str meta
     in
     { state | committed = expr :: state.committed, stack = [] }
 

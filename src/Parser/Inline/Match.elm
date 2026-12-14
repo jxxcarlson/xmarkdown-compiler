@@ -1,4 +1,4 @@
-module Parser.Inline.Match exposing (reducible)
+module Parser.Inline.Match exposing (closesGroup, reducible)
 
 import Parser.Inline.Symbol exposing (Symbol(..))
 
@@ -31,8 +31,24 @@ reducible symbols =
             else
                 False
 
+        -- a parenthesized group, possibly holding math, emphasis, code or
+        -- links: reducible once its parentheses balance
+        Just LParen ->
+            closesGroup LParen RParen symbols
+
         _ ->
             reducibleF symbols
+
+
+{-| The symbols open with `open` and end with the `close` that balances it.
+-}
+closesGroup : Symbol -> Symbol -> List Symbol -> Bool
+closesGroup open close symbols =
+    let
+        count s =
+            List.length (List.filter ((==) s) symbols)
+    in
+    List.head symbols == Just open && List.head (List.reverse symbols) == Just close && count open == count close
 
 
 reducibleF : List Symbol -> Bool
