@@ -7,8 +7,22 @@ module Normalize exposing (normalize, preprocess)
     must contain a dot (`1.`, `2.1`, `2.1.`), so a heading like
     `# 2024 Results` is left alone. The dot may be escaped, as in
     `# 3\. Intro`.
+  - Headings whose whole text is bold lose the bold, so `## **Results**`
+    becomes `## Results` (and `# **1. Intro**` becomes `# Intro`).
+  - Inline math written with doubled backslashes, `\\( ... \\)`, becomes
+    `\( ... \)`.
   - Display math written with `\[ ... \]` gets a blank line before and after
     it.
+  - Links: a space between label and url, as in `[1] (https://...)`, is
+    removed, and parentheses in a link url become `%28` and `%29`, so
+    `[2](https://en.wikipedia.org/wiki/Turnstile_(symbol))` works.
+  - `•` bullets become `-` list items.
+  - A line of ordinary text right after a list item gets a blank line before
+    it, so it is not glued onto the list.
+  - Text that looks like it came from ChatGPT (it has `•` bullets or
+    `[n] (https://...)` citations) puts each paragraph on a single line with
+    no blank line between paragraphs. For such text, each line of ordinary
+    text becomes its own paragraph.
 
 Lines inside code fences are not touched, and neither are lines inside display
 math.
@@ -18,8 +32,17 @@ math.
 import Regex exposing (Regex)
 
 
+{-| Where the source text seems to come from: ChatGPT writes one paragraph
+per line.
+-}
+type Origin
+    = FromChatGPT
+    | Handwritten
+
+
 type alias State =
-    { inFence : Bool
+    { origin : Origin
+    , inFence : Bool
     , inMath : Bool
 
     -- the previous line closed display math
@@ -182,7 +205,7 @@ normalize : String -> String
 normalize source =
     source
         |> String.lines
-        |> List.foldl step { inFence = False, inMath = False, mathJustEnded = False, lines = [] }
+        |> List.foldl step { origin = origin source, inFence = False, inMath = False, mathJustEnded = False, lines = [] }
         |> .lines
         |> List.reverse
         |> String.join "\n"
@@ -223,7 +246,128 @@ step line state =
         }
 
     else
-        { st | lines = stripNumber line :: st.lines }
+        let
+            new =
+                line |> unboldHeading |> stripNumber |> fixInlineMath |> fixBullet |> fixLinks
+        in
+        { st | lines = new :: separate st.origin new st.lines }
+
+
+origin : String -> Origin
+origin source =
+    if
+        List.any (\l -> String.startsWith "•" (String.trimLeft l)) (String.lines source)
+            || Regex.contains chatGPTCitation source
+    then
+        FromChatGPT
+
+    else
+        Handwritten
+
+
+chatGPTCitation : Regex
+chatGPTCitation =
+    Regex.fromString "\\[\\d+\\] +\\(https?://"
+        |> Maybe.withDefault Regex.never
+
+
+{-| A blank line before `line` (ordinary text, about to be pushed onto
+`lines`) when it should start a new paragraph: always after a list item, and
+for ChatGPT text after any line of ordinary text. Consecutive table rows,
+consecutive quote lines, list items, and indented (continuation) lines are
+left together.
+-}
+separate : Origin -> String -> List String -> List String
+separate org line lines =
+    case lines of
+        previous :: _ ->
+            let
+                trimmedPrevious =
+                    String.trim previous
+
+                startsTogether prefix =
+                    String.startsWith prefix (String.trimLeft line) && String.startsWith prefix (String.trimLeft previous)
+
+                keepTogether =
+                    String.trim line
+                        == ""
+                        || trimmedPrevious
+                        == ""
+                        || String.startsWith " " line
+                        || String.startsWith "\t" line
+                        || isListItem line
+                        || isFence trimmedPrevious
+                        || closesMath trimmedPrevious
+                        || startsTogether "|"
+                        || startsTogether ">"
+            in
+            if keepTogether then
+                lines
+
+            else if isListItem previous then
+                "" :: lines
+
+            else
+                case org of
+                    FromChatGPT ->
+                        "" :: lines
+
+                    Handwritten ->
+                        lines
+
+        [] ->
+            lines
+
+
+isListItem : String -> Bool
+isListItem =
+    Regex.contains listItem
+
+
+listItem : Regex
+listItem =
+    Regex.fromString "^\\s*([-*+]|\\d+[.)])\\s"
+        |> Maybe.withDefault Regex.never
+
+
+{-| `• item` becomes `- item`, keeping the indentation.
+-}
+fixBullet : String -> String
+fixBullet line =
+    let
+        trimmed =
+            String.trimLeft line
+    in
+    if String.startsWith "•" trimmed then
+        String.left (String.length line - String.length trimmed) line
+            ++ "- "
+            ++ String.trimLeft (String.dropLeft 1 trimmed)
+
+    else
+        line
+
+
+{-| `[label] (url)` becomes `[label](url)`, and `(` and `)` in the url become
+`%28` and `%29`. The url must start with `http://` or `https://`; it may
+contain one level of balanced parentheses, as in `.../Turnstile_(symbol)`.
+-}
+fixLinks : String -> String
+fixLinks =
+    Regex.replace link
+        (\m ->
+            case m.submatches of
+                [ Just label, Just url ] ->
+                    "[" ++ label ++ "](" ++ (url |> String.replace "(" "%28" |> String.replace ")" "%29") ++ ")"
+
+                _ ->
+                    m.match
+        )
+
+
+link : Regex
+link =
+    Regex.fromString "\\[([^\\]\\n]+)\\] *\\((https?://(?:[^()\\s]|\\([^()\\s]*\\))+)\\)"
+        |> Maybe.withDefault Regex.never
 
 
 {-| A blank line before display math, unless it starts the document or
@@ -251,6 +395,30 @@ closesMath trimmed =
 isFence : String -> Bool
 isFence trimmed =
     String.startsWith "```" trimmed || String.startsWith "~~~" trimmed
+
+
+{-| `# **Intro**` becomes `# Intro`. The whole heading text must be bold, so
+`# **Intro** and more` is left alone.
+-}
+unboldHeading : String -> String
+unboldHeading line =
+    Regex.replace boldHeading (\m -> String.concat (List.map (Maybe.withDefault "") m.submatches)) line
+
+
+{-| `#`s and the space after them, then `**text**` (text not containing `**`),
+then optional trailing spaces. The `#`s and the text are kept.
+-}
+boldHeading : Regex
+boldHeading =
+    Regex.fromString "^(#{1,6} +)\\*\\*((?:(?!\\*\\*).)+)\\*\\* *$"
+        |> Maybe.withDefault Regex.never
+
+
+{-| Inline math written as `\\( ... \\)` becomes `\( ... \)`.
+-}
+fixInlineMath : String -> String
+fixInlineMath =
+    String.replace "\\\\(" "\\(" >> String.replace "\\\\)" "\\)"
 
 
 stripNumber : String -> String
