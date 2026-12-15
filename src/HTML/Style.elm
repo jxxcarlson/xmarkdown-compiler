@@ -5,6 +5,9 @@ KaTeX head elements. The stylesheet targets only `xm-*` classes and plain
 elements, so a page can be restyled by replacing it.
 -}
 
+import Highlight.Code as Code
+import XMarkdown.Types exposing (Theme(..))
+
 
 katexVersion : String
 katexVersion =
@@ -41,7 +44,7 @@ katexHead =
 defaultCss : String
 defaultCss =
     String.join "\n"
-        [ "body { margin: 0; padding: 2rem 1rem; background: #fff; color: #222; font-family: Georgia, \"Times New Roman\", serif; font-size: 18px; line-height: 1.55; }"
+        ([ "body { margin: 0; padding: 2rem 1rem; background: #fff; color: #222; font-family: Georgia, \"Times New Roman\", serif; font-size: 18px; line-height: 1.55; }"
         , ".xm-document { max-width: 42rem; margin: 0 auto; }"
         , ".xm-title-block { margin-bottom: 2rem; }"
         , ".xm-title { margin-bottom: 0.25rem; }"
@@ -63,11 +66,34 @@ defaultCss =
         , ".xm-figure figcaption { font-size: 0.9em; color: #555; }"
         , ".xm-table { border-collapse: collapse; margin: 1rem 0; }"
         , ".xm-table th, .xm-table td { border: 1px solid #ccc; padding: 0.3rem 0.6rem; }"
-        , ".xm-code { background: #f5f5f5; padding: 0.75rem; overflow-x: auto; font-size: 0.85em; }"
+        , ".xm-code { background: " ++ Code.panelBackground Light ++ "; border: 1px solid " ++ Code.panelBorder Light ++ "; border-radius: 8px; color: " ++ Code.color Light Code.Plain ++ "; padding: 0.75rem 1rem; overflow-x: auto; font-size: 0.85em; }"
+        , ".xm-code-block { margin: 1rem 0; background: " ++ Code.panelBackground Light ++ "; border: 1px solid " ++ Code.panelBorder Light ++ "; border-radius: 8px; padding: 0.75rem 1rem; }"
+        , ".xm-code-block .xm-code { margin: 0; padding: 0; border: none; background: none; }"
+        , ".xm-code-label { color: " ++ Code.labelColor Light ++ "; font-family: system-ui, sans-serif; font-size: 0.8em; margin-bottom: 0.5rem; }"
         , "code { font-family: Menlo, Consolas, monospace; }"
-        , "div.xm-math { overflow-x: auto; }"
-        , ".xm-block { margin: 1rem 0; }"
-        , ".xm-unsupported { color: #888; }"
-        , ".xm-error { color: #b30000; }"
-        , "hr.xm-hrule { border: none; border-top: 1px solid #ccc; margin: 2rem 0; }"
         ]
+            ++ List.map highlightRule (List.filter ((/=) Code.Plain) Code.kinds)
+            ++ [ "div.xm-math { overflow-x: auto; }"
+               , ".xm-block { margin: 1rem 0; }"
+               , ".xm-unsupported { color: #888; }"
+               , ".xm-error { color: #b30000; }"
+               , "hr.xm-hrule { border: none; border-top: 1px solid #ccc; margin: 2rem 0; }"
+               ]
+        )
+
+
+{-| The style of a kind of highlighted token (light palette).
+-}
+highlightRule : Code.Kind -> String
+highlightRule kind =
+    ".xm-hl-"
+        ++ Code.className kind
+        ++ " { color: "
+        ++ Code.color Light kind
+        ++ (if Code.isItalic kind then
+                "; font-style: italic"
+
+            else
+                ""
+           )
+        ++ "; }"

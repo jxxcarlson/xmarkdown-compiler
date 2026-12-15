@@ -13,6 +13,7 @@ import Dict
 import Either exposing (Either(..))
 import HTML.Escape
 import HTML.Inline exposing (MathMode(..))
+import Highlight.Code
 import LaTeX.Block
 import LaTeX.Image
 import LaTeX.Inline
@@ -290,18 +291,53 @@ section block =
         ++ ">"
 
 
+{-| A code block. With a language, it is labelled and wrapped in an
+`xm-code-block` panel, and its text is syntax highlighted (`xm-hl-*`
+classes) when `Highlight.Code` knows the language.
+-}
 code : ExpressionBlock -> String
 code block =
     let
         language =
-            case block.args of
-                lang :: _ ->
-                    " class=\"language-" ++ HTML.Escape.attribute lang ++ "\""
+            List.head block.args
 
-                [] ->
-                    ""
+        body =
+            case ( block.body, language ) of
+                ( Left str, Just _ ) ->
+                    case Highlight.Code.highlight language str of
+                        Just lines ->
+                            lines
+                                |> List.map (List.map highlightedToken >> String.concat)
+                                |> String.join "\n"
+
+                        Nothing ->
+                            verbatimBody block
+
+                _ ->
+                    verbatimBody block
     in
-    "<pre class=\"xm-code\"><code" ++ language ++ ">" ++ verbatimBody block ++ "</code></pre>"
+    case language of
+        Just lang ->
+            "<div class=\"xm-code-block\"><div class=\"xm-code-label\">"
+                ++ HTML.Escape.text lang
+                ++ "</div><pre class=\"xm-code\"><code class=\"language-"
+                ++ HTML.Escape.attribute lang
+                ++ "\">"
+                ++ body
+                ++ "</code></pre></div>"
+
+        Nothing ->
+            "<pre class=\"xm-code\"><code>" ++ body ++ "</code></pre>"
+
+
+highlightedToken : Highlight.Code.Token -> String
+highlightedToken ( kind, text ) =
+    case kind of
+        Highlight.Code.Plain ->
+            HTML.Escape.text text
+
+        _ ->
+            "<span class=\"xm-hl-" ++ Highlight.Code.className kind ++ "\">" ++ HTML.Escape.text text ++ "</span>"
 
 
 array : ExpressionBlock -> String

@@ -7,6 +7,7 @@ import AST.Forest exposing (Forest)
 import AST.Language exposing (Expr(..), Expression, ExpressionBlock, Heading(..))
 import Dict
 import Either exposing (Either(..))
+import Highlight.Code
 import LaTeX.Escape
 import LaTeX.Inline
 import Library.Tree
@@ -221,7 +222,12 @@ exportBlock block =
         Verbatim "code" ->
             case block.body of
                 Left str ->
-                    environment "verbatim" str
+                    case Highlight.Code.highlight (List.head block.args) str of
+                        Just lines ->
+                            environment "alltt" (lines |> List.map (List.map highlightedToken >> String.concat) |> String.join "\n")
+
+                        Nothing ->
+                            environment "verbatim" str
 
                 Right _ ->
                     environment "verbatim" ""
@@ -237,6 +243,45 @@ exportBlock block =
 
         Verbatim name ->
             unsupported name block
+
+
+{-| A highlighted token in an `alltt` environment, where only `\`, `{` and
+`}` are special. Colors are the `xmhl*` colors defined by
+`LaTeX.Preamble`; comments are also italic.
+-}
+highlightedToken : Highlight.Code.Token -> String
+highlightedToken ( kind, text ) =
+    let
+        escaped =
+            String.toList text
+                |> List.map
+                    (\c ->
+                        case c of
+                            '\\' ->
+                                "\\textbackslash{}"
+
+                            '{' ->
+                                "\\{"
+
+                            '}' ->
+                                "\\}"
+
+                            _ ->
+                                String.fromChar c
+                    )
+                |> String.concat
+
+        colored =
+            "\\textcolor{xmhl" ++ Highlight.Code.className kind ++ "}{" ++ escaped ++ "}"
+    in
+    if kind == Highlight.Code.Plain || String.trim text == "" then
+        escaped
+
+    else if Highlight.Code.isItalic kind then
+        "\\textit{" ++ colored ++ "}"
+
+    else
+        colored
 
 
 horizontalRule : String

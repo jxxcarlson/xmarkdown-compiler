@@ -10,6 +10,9 @@ symbol fonts if this machine has them. A character no font has only produces
 a "Missing character" warning in the log; it never stops the PDF.
 -}
 
+import Highlight.Code
+import XMarkdown.Types exposing (Theme(..))
+
 
 make : String -> String
 make body =
@@ -49,6 +52,10 @@ make body =
             , optional (uses "\\ce{") [ "\\usepackage[version=4]{mhchem}" ]
             , optional (uses "\\includegraphics") [ "\\usepackage{graphicx}" ]
 
+            -- syntax-highlighted code blocks (LaTeX.Block)
+            , optional (uses "\\begin{alltt}") [ "\\usepackage{alltt}" ]
+            , optional (uses "\\textcolor{xmhl") ("\\usepackage{xcolor}" :: highlightColors)
+
             -- hyperref should be loaded last
             , optional (uses "\\href") [ "\\usepackage{hyperref}" ]
 
@@ -58,6 +65,22 @@ make body =
               ]
             ]
         )
+
+
+{-| The `xmhl*` colors of highlighted code: the light palette of
+`Highlight.Code`.
+-}
+highlightColors : List String
+highlightColors =
+    List.map
+        (\kind ->
+            "\\definecolor{xmhl"
+                ++ Highlight.Code.className kind
+                ++ "}{HTML}{"
+                ++ String.toUpper (String.dropLeft 1 (Highlight.Code.color Light kind))
+                ++ "}"
+        )
+        Highlight.Code.kinds
 
 
 {-| Commands KaTeX has (and ETeX knows) that LaTeX and the packages above

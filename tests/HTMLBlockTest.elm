@@ -98,10 +98,10 @@ suite =
             \_ -> block "![width:300](https://x.com/a.jpg)" |> Expect.equal "<figure class=\"xm-figure\"><img class=\"xm-image\" src=\"https://x.com/a.jpg\" alt=\"\" width=\"300\"></figure>"
         , test "horizontal rule" <|
             \_ -> block "---" |> Expect.equal "<hr class=\"xm-hrule\">"
-        , test "code block with language, escaped" <|
+        , test "code block with language: labelled, highlighted, escaped" <|
             \_ ->
                 block "```elm\nx = a < b\n```"
-                    |> Expect.equal "<pre class=\"xm-code\"><code class=\"language-elm\">x = a &lt; b</code></pre>"
+                    |> Expect.equal "<div class=\"xm-code-block\"><div class=\"xm-code-label\">elm</div><pre class=\"xm-code\"><code class=\"language-elm\"><span class=\"xm-hl-function\">x</span> <span class=\"xm-hl-keyword\">=</span> a <span class=\"xm-hl-keyword\">&lt;</span> b</code></pre></div>"
         , test "code block without language" <|
             \_ -> block "```\nx\n```" |> Expect.equal "<pre class=\"xm-code\"><code>x</code></pre>"
         , test "display math goes through ETeX" <|
