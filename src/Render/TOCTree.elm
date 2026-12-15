@@ -12,6 +12,7 @@ import Html exposing (Html)
 import Html.Attributes
 import Html.Events
 import Json.Decode
+import Render.Expression
 import Render.Theme
 import XMarkdown.Types exposing (MarkupMsg(..), Theme)
 
@@ -44,22 +45,16 @@ view theme viewParameters documentAst =
 renderTocItem : Theme -> Int -> Int -> ExpressionBlock -> Html MarkupMsg
 renderTocItem theme editCount numberToLevel block =
     let
-        headingText =
+        headingExprs =
             case block.body of
                 Either.Right exprs ->
-                    List.map extractText exprs |> String.concat
+                    exprs
 
                 Either.Left _ ->
-                    ""
+                    []
 
-        extractText : AST.Language.Expression -> String
-        extractText expr =
-            case expr of
-                AST.Language.Text text _ ->
-                    text
-
-                _ ->
-                    ""
+        headingText =
+            List.map plainText headingExprs |> String.concat
 
         level : Int
         level =
@@ -74,16 +69,19 @@ renderTocItem theme editCount numberToLevel block =
             else
                 ""
 
-        displayText =
-            if String.isEmpty sectionNumber then
-                if String.isEmpty headingText then
-                    "Untitled"
-
-                else
-                    headingText
+        title =
+            if String.isEmpty (String.trim headingText) then
+                [ Html.text "Untitled" ]
 
             else
-                sectionNumber ++ " " ++ headingText
+                List.map (renderHeadingExpr theme) headingExprs
+
+        display =
+            if String.isEmpty sectionNumber then
+                title
+
+            else
+                Html.text (sectionNumber ++ " ") :: title
 
         indent =
             16 + (level - 1) * 14
@@ -105,5 +103,54 @@ renderTocItem theme editCount numberToLevel block =
             , Html.Events.preventDefaultOn "click"
                 (Json.Decode.succeed ( SelectId elementId, True ))
             ]
-            [ Html.text displayText ]
+            display
         ]
+
+
+{-| A piece of a heading in the TOC: math is rendered as in the body; other
+markup (bold, italic, links, …) is shown as its plain text.
+-}
+renderHeadingExpr : Theme -> AST.Language.Expression -> Html MarkupMsg
+renderHeadingExpr theme expr =
+    case expr of
+        AST.Language.VFun name _ _ ->
+            if isMath name then
+                Render.Expression.render theme 0 [] expr
+
+            else
+                Html.text (plainText expr)
+
+        AST.Language.Fun name _ _ ->
+            if isMath name then
+                Render.Expression.render theme 0 [] expr
+
+            else
+                Html.text (plainText expr)
+
+        _ ->
+            Html.text (plainText expr)
+
+
+isMath : String -> Bool
+isMath name =
+    List.member name [ "math", "m", "chem" ]
+
+
+plainText : AST.Language.Expression -> String
+plainText expr =
+    case expr of
+        AST.Language.Text text _ ->
+            text
+
+        AST.Language.VFun _ content _ ->
+            content
+
+        AST.Language.Fun "link" args _ ->
+            -- link{label url}: show the label
+            args |> List.map plainText |> String.concat |> String.words |> List.reverse |> List.drop 1 |> List.reverse |> String.join " "
+
+        AST.Language.Fun _ args _ ->
+            List.map plainText args |> String.concat
+
+        AST.Language.ExprList _ args _ ->
+            List.map plainText args |> String.concat

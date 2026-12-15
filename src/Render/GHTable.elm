@@ -38,6 +38,9 @@ render count _ depth settings _ block =
             in
             Html.div
                 [ Html.Attributes.style "margin-left" indentPx
+
+                -- the same space below as a paragraph
+                , Html.Attributes.style "margin-bottom" "18px"
                 ]
                 [ Html.table
                     [ Html.Attributes.id blockId
