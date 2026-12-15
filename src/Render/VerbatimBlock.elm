@@ -36,11 +36,17 @@ render count settings attrs block =
                         in
                         Html.div
                             [ Html.Attributes.style "margin-left" indentPx
+
+                            -- spaced like a paragraph: nothing above, 18px
+                            -- below, so the space above (the previous
+                            -- block's bottom margin) matches the space below
+                            , Html.Attributes.style "margin-bottom" "18px"
                             ]
                             [ Html.pre
                                 ([ Html.Attributes.id blockId
                                  , Html.Attributes.attribute "data-line-number" (String.fromInt block.meta.lineNumber)
                                  , Html.Attributes.style "padding-left" "0"
+                                 , Html.Attributes.style "margin" "0"
 
                                  --, case settings.theme of
                                  --   Light ->

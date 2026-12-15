@@ -56,10 +56,15 @@ quotation count _ depth settings _ block =
         , Html.Attributes.style "width" "100%"
         , Html.Attributes.id blockId
         , Html.Attributes.attribute "data-line-number" (String.fromInt block.meta.lineNumber)
+
+        -- spaced like a paragraph: nothing above, 18px below, so the space
+        -- above (the previous block's bottom margin) matches the space below
+        , Html.Attributes.style "margin-bottom" "18px"
         ]
         [ Html.div [ Html.Attributes.style "width" indentWidth ] []
         , Html.p
             [ Html.Attributes.style "font-style" "italic"
+            , Html.Attributes.style "margin" "0"
             ]
             content
         ]
