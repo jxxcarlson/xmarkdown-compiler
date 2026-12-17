@@ -83,13 +83,19 @@ def build_pdf(name, tex, images):
                 tex = replace_with_placeholder(tex, path)
         with open(os.path.join(build_dir, stem + ".tex"), "w", encoding="utf-8") as f:
             f.write(tex)
+        # A table of contents is filled in from the headings the first run
+        # wrote to the .toc file, so it takes a second run.
+        runs = 2 if "\\tableofcontents" in tex else 1
         try:
-            result = subprocess.run(
-                [lualatex, "-interaction=nonstopmode", "-halt-on-error", stem + ".tex"],
-                cwd=build_dir,
-                capture_output=True,
-                timeout=LATEX_TIMEOUT,
-            )
+            for _ in range(runs):
+                result = subprocess.run(
+                    [lualatex, "-interaction=nonstopmode", "-halt-on-error", stem + ".tex"],
+                    cwd=build_dir,
+                    capture_output=True,
+                    timeout=LATEX_TIMEOUT,
+                )
+                if result.returncode != 0:
+                    break
         except subprocess.TimeoutExpired:
             return None, f"lualatex took longer than {LATEX_TIMEOUT}s", image_errors
         pdf_path = os.path.join(build_dir, stem + ".pdf")

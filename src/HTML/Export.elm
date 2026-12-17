@@ -35,7 +35,8 @@ import Tools.String
 import XMarkdown.AST exposing (AST)
 
 
-{-| Whether the page has a table of contents, after the title.
+{-| Whether the page has a table of contents, after the title. `WithTOC`
+gives one only when the document has at least two headings.
 -}
 type TOC
     = WithTOC
@@ -276,13 +277,14 @@ tableOfContents toc forest =
         WithoutTOC ->
             ""
 
+        -- Only for two or more headings: a single entry is no help.
         WithTOC ->
             case AST.ASTTools.tableOfContents forest |> List.map (\b -> ( level b, entry b )) of
-                [] ->
-                    ""
-
-                (( base, _ ) :: _) as entries ->
+                (( base, _ ) :: _ :: _) as entries ->
                     "<nav class=\"xm-toc\">" ++ tocList base entries ++ "</nav>"
+
+                _ ->
+                    ""
 
 
 tocList : Int -> List ( Int, String ) -> String

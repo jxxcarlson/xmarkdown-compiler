@@ -12,6 +12,7 @@ module LaTeX.Export exposing
 
 -}
 
+import AST.ASTTools
 import AST.Language exposing (Expr(..), Expression, ExpressionBlock)
 import AST.TitleBlock
 import Either exposing (Either(..))
@@ -37,7 +38,9 @@ type alias DocumentInfo =
 
 
 {-| A complete .tex document, ready for LuaLaTeX once the images listed by
-`imageUrls` have been downloaded.
+`imageUrls` have been downloaded. A document with at least two headings gets
+a table of contents after the title; LuaLaTeX must then run twice, the first
+run only collecting the headings.
 -}
 exportDocument : DocumentInfo -> String -> String
 exportDocument callerInfo source =
@@ -67,14 +70,29 @@ exportDocument callerInfo source =
 
             else
                 []
+
+        contents =
+            if hasContents source then
+                [ "\\tableofcontents", "" ]
+
+            else
+                []
     in
     String.join "\n"
         (LaTeX.Preamble.make body
             :: titleBlock
             ++ [ "", "\\begin{document}", "" ]
             ++ maketitle
+            ++ contents
             ++ [ body, "", "\\end{document}", "" ]
         )
+
+
+{-| Whether the document gets a table of contents: it has two or more headings.
+-}
+hasContents : String -> Bool
+hasContents source =
+    List.length (AST.ASTTools.tableOfContents (XMarkdown.Compiler.parseFromString source)) >= 2
 
 
 {-| Fill the fields the caller left empty from the source's title block.

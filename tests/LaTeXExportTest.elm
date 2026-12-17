@@ -36,6 +36,16 @@ suite =
                 exportDocument { title = "Black Holes", authors = [ "A. Einstein", "K. Schwarzschild" ], date = "1916" } "Hi."
                     |> String.contains "\\title{Black Holes}\n\\author{A. Einstein \\and K. Schwarzschild}\n\\date{1916}\n\n\\begin{document}\n\n\\maketitle\n\nHi."
                     |> Expect.equal True
+        , test "two or more headings: a table of contents after the title" <|
+            \_ ->
+                exportDocument noInfo "%title T\n\n# A\n\nx\n\n# B\n\ny"
+                    |> String.contains "\\maketitle\n\n\\tableofcontents\n\n\\section{A}"
+                    |> Expect.equal True
+        , test "a single heading: no table of contents" <|
+            \_ ->
+                exportDocument noInfo "# A\n\nx"
+                    |> String.contains "\\tableofcontents"
+                    |> Expect.equal False
         , test "math pulls in amsmath and amssymb" <|
             \_ ->
                 LaTeX.Preamble.make "$x$"

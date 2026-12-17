@@ -134,12 +134,16 @@ suite =
                     |> Expect.all [ lacks "trust: true", contains "[\"http\", \"https\", \"_relative\"].includes(context.protocol)" ]
         , test "WithTOC puts the article and the TOC side by side in xm-layout" <|
             \_ ->
-                page WithTOC WithoutSectionNumbers "# A\n\nx"
+                page WithTOC WithoutSectionNumbers "# A\n\nx\n\n# B\n\ny"
                     |> Expect.all
                         [ contains "<div class=\"xm-layout\">\n<article class=\"xm-document\">"
                         , contains "</article>\n<nav class=\"xm-toc\">"
                         , contains "</nav>\n</div>\n</body>"
                         ]
+        , test "WithTOC gives no TOC for a single heading" <|
+            \_ ->
+                page WithTOC WithoutSectionNumbers "# A\n\nx"
+                    |> Expect.all [ lacks "<nav class=\"xm-toc\">", lacks "<div class=\"xm-layout\"" ]
         , test "WithTOC keeps the title block at the top of the text column" <|
             \_ ->
                 page WithTOC WithoutSectionNumbers "%title T\n\n# A"
