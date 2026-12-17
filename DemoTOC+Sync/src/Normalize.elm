@@ -17,6 +17,9 @@ module Normalize exposing (normalize, preprocess)
     removed, and parentheses in a link url become `%28` and `%29`, so
     `[2](https://en.wikipedia.org/wiki/Turnstile_(symbol))` works.
   - `•` bullets become `-` list items.
+  - Markdown numbered list items, `1. item`, `2. item`, ..., become XMarkdown
+    numbered items, `. item`, keeping their indentation (the numbering is
+    done when rendering). The dot may be escaped, as in `3\. item`.
   - A line of ordinary text right after a list item gets a blank line before
     it, so it is not glued onto the list.
   - Text that looks like it came from ChatGPT (it has `•` bullets or
@@ -248,7 +251,7 @@ step line state =
     else
         let
             new =
-                line |> unboldHeading |> stripNumber |> fixInlineMath |> fixBullet |> fixLinks
+                line |> unboldHeading |> stripNumber |> fixInlineMath |> fixBullet |> fixNumberedItem |> fixLinks
         in
         { st | lines = new :: separate st.origin new st.lines }
 
@@ -326,7 +329,7 @@ isListItem =
 
 listItem : Regex
 listItem =
-    Regex.fromString "^\\s*([-*+]|\\d+[.)])\\s"
+    Regex.fromString "^\\s*([-*+.]|\\d+[.)])\\s"
         |> Maybe.withDefault Regex.never
 
 
@@ -345,6 +348,29 @@ fixBullet line =
 
     else
         line
+
+
+{-| `1. item` becomes `. item`, keeping the indentation.
+-}
+fixNumberedItem : String -> String
+fixNumberedItem =
+    Regex.replace numberedItem
+        (\m ->
+            case m.submatches of
+                (Just indent) :: _ ->
+                    indent ++ ". "
+
+                _ ->
+                    ". "
+        )
+
+
+{-| Indentation, a number, a dot (possibly escaped), then at least one space.
+-}
+numberedItem : Regex
+numberedItem =
+    Regex.fromString "^(\\s*)\\d+\\\\?\\. +"
+        |> Maybe.withDefault Regex.never
 
 
 {-| `[label] (url)` becomes `[label](url)`, and `(` and `)` in the url become
