@@ -86,9 +86,31 @@ section count _ depth settings attr block =
                , Html.Attributes.style "margin-top" "16px"
                , Html.Attributes.style "margin-bottom" "12px"
                , Html.Attributes.style "font-weight" "400"
+               , Html.Attributes.style "font-size" (headingSize level)
                ]
         )
         content
+
+
+{-| Heading sizes, in body ems, all below the document title (2em, see
+Render.TitleBlock): with 16px body text, # is 26px, ## 22px, ### 19px and
+lower levels 17px. Set here rather than left to the browser's h1-h6 defaults,
+whose h1 is as large as the title.
+-}
+headingSize : Int -> String
+headingSize level =
+    case level of
+        1 ->
+            "1.625em"
+
+        2 ->
+            "1.375em"
+
+        3 ->
+            "1.1875em"
+
+        _ ->
+            "1.0625em"
 
 
 {-| Render an unnumbered section heading

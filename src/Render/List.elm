@@ -1,4 +1,4 @@
-module Render.List exposing (bulletSymbol, desc, item, numbered)
+module Render.List exposing (bulletSymbol, desc, formatListNumber, item, numbered)
 
 import AST.Acc exposing (Accumulator)
 import AST.Language exposing (ExpressionBlock)
