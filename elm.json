@@ -3,7 +3,7 @@
     "name": "jxxcarlson/xmarkdown-compiler",
     "summary": "A compiler for XMarkdown (Scientific Markdown)",
     "license": "MIT",
-    "version": "2.2.10",
+    "version": "2.2.11",
     "exposed-modules": [
         "XMarkdown.API",
         "XMarkdown.Types",
