@@ -56,8 +56,17 @@ make body =
             , optional (uses "\\begin{alltt}") [ "\\usepackage{alltt}" ]
             , optional (uses "\\textcolor{xmhl") ("\\usepackage{xcolor}" :: highlightColors)
 
-            -- hyperref should be loaded last
-            , optional (uses "\\href") [ "\\usepackage{hyperref}" ]
+            -- Table of contents (LaTeX.Export): no paragraph space between
+            -- entries (tocloft's \\cftparskip is 0pt), and less before each
+            -- section entry than article's 1em.
+            , optional (uses "\\tableofcontents") [ "\\usepackage{tocloft}", "\\setlength{\\cftbeforesecskip}{0.4em}" ]
+
+            -- hyperref should be loaded last. Links, and the entries of a
+            -- table of contents, are blue text rather than boxed.
+            , optional (uses "\\href" || uses "\\tableofcontents")
+                [ "\\usepackage{hyperref}"
+                , "\\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue}"
+                ]
 
             -- Unindented paragraphs separated by space, as in the HTML view
             , [ "\\setlength{\\parindent}{0pt}"

@@ -79,7 +79,7 @@ exportDocument callerInfo source =
                 []
     in
     String.join "\n"
-        (LaTeX.Preamble.make body
+        (LaTeX.Preamble.make (String.join "\n" (contents ++ [ body ]))
             :: titleBlock
             ++ [ "", "\\begin{document}", "" ]
             ++ maketitle

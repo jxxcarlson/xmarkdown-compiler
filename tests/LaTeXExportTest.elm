@@ -41,6 +41,13 @@ suite =
                 exportDocument noInfo "%title T\n\n# A\n\nx\n\n# B\n\ny"
                     |> String.contains "\\maketitle\n\n\\tableofcontents\n\n\\section{A}"
                     |> Expect.equal True
+        , test "a table of contents gets blue links and tight spacing" <|
+            \_ ->
+                exportDocument noInfo "# A\n\nx\n\n# B\n\ny"
+                    |> Expect.all
+                        [ String.contains "\\usepackage{tocloft}" >> Expect.equal True
+                        , String.contains "\\usepackage{hyperref}\n\\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue}" >> Expect.equal True
+                        ]
         , test "a single heading: no table of contents" <|
             \_ ->
                 exportDocument noInfo "# A\n\nx"
